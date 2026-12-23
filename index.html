@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Северная дорога</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#aebdca;font-family:Arial;color:white;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:absolute;top:18px;left:18px;text-shadow:0 2px 5px #000}
+#speed{font-size:30px;font-weight:bold}
+#distance{font-size:13px;margin-top:4px}
+#controls{position:absolute;bottom:25px;left:0;right:0;display:flex;justify-content:space-between;padding:0 20px;align-items:end}
+.group{display:flex;gap:12px}
+.control{width:75px;height:75px;border-radius:50%;border:1px solid #ffffff70;background:#18232c99;color:white;font-size:25px;display:grid;place-items:center;user-select:none}
+.control:active{background:#6689aacc}
+#gas{height:95px;width:75px;border-radius:22px;background:#dce9efbb;color:#17232b;font-size:18px;font-weight:bold}
+#start{position:absolute;inset:0;background:#101a25bb;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:25px}
+#start h1{font-size:38px;letter-spacing:5px;margin:0 0 8px}
+#start p{color:#d5e0e9}
+#start button{margin-top:22px;padding:16px 42px;border:0;border-radius:30px;background:#e8f1f6;color:#17232b;font-size:17px;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="speed">0 км/ч</div>
+ <div id="distance">0.00 км</div>
+</div>
+<div id="controls">
+ <div class="group">
+  <div class="control" id="left">◀</div>
+  <div class="control" id="right">▶</div>
+ </div>
+ <div class="group">
+  <div class="control" id="brake">▼</div>
+  <div class="control" id="gas">ГАЗ</div>
+ </div>
+</div>
+<div id="start">
+ <h1>−34°</h1>
+ <p>СЕВЕРНАЯ ДОРОГА</p>
+ <p>Зимняя поездка начинается</p>
+ <button id="begin">НАЧАТЬ ПОЕЗДКУ</button>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xb7c7d2);
+scene.fog=new THREE.FogExp2(0xb7c7d2,0.012);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.1,500);
+camera.position.set(0,5,10);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe5f2ff,0x59636a,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-20,35,15);
+sun.castShadow=true;
+scene.add(sun);
+
+const snowMat=new THREE.MeshStandardMaterial({color:0xe4ebef,roughness:1});
+const roadMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:0.95});
+const lineMat=new THREE.MeshStandardMaterial({color:0xb8c1c6});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(250,500),snowMat);
+ground.rotation.x=-Math.PI/2;
+ground.position.z=-180;
+ground.receiveShadow=true;
+scene.add(ground);
+
+const road=new THREE.Mesh(new THREE.PlaneGeometry(9,500),roadMat);
+road.rotation.x=-Math.PI/2;
+road.position.set(0,0.02,-180);
+scene.add(road);
+
+for(let z=-420;z<20;z+=12){
+ const line=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,5),lineMat);
+ line.position.set(0,.045,z);
+ scene.add(line);
+}
+
+function tree(x,z){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,2,6),
+ new THREE.MeshStandardMaterial({color:0x514638}));
+ trunk.position.y=1;
+ g.add(trunk);
+ for(let i=0;i<3;i++){
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.2,2.7,7),
+  new THREE.MeshStandardMaterial({color:i===2?0x344c49:0x405b55}));
+  cone.position.y=2.1+i*.85;
+  g.add(cone);
+ }
+ g.position.set(x,0,z);
+ scene.add(g);
+ return g;
+}
+
+const trees=[];
+for(let z=-430;z<15;z+=10){
+ for(const side of [-1,1]){
+  trees.push(tree(side*(8+Math.random()*12),z+Math.random()*5));
+  if(Math.random()>.35) trees.push(tree(side*(18+Math.random()*15),z-4));
+ }
+}
+
+const car=new THREE.Group();
+const bodyMat=new THREE.MeshStandardMaterial({color:0x252b30,metalness:.65,roughness:.35});
+const glassMat=new THREE.MeshStandardMaterial({color:0x253b49,metalness:.3,roughness:.2});
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.65,4.4),bodyMat);
+body.position.y=.85;
+body.castShadow=true;
+car.add(body);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.7,.72,2.1),glassMat);
+cabin.position.set(0,1.48,-.25);
+car.add(cabin);
+const hood=new THREE.Mesh(new THREE.BoxGeometry(1.9,.12,1.1),bodyMat);
+hood.position.set(0,1.15,1.45);
+car.add(hood);
+for(const x of [-.72,.72]){
+ for(const z of [-1.4,1.4]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.25,20),
+  new THREE.MeshStandardMaterial({color:0x101214,roughness:1}));
+  wheel.rotation.z=Math.PI/2;
+  wheel.position.set(x,.48,z);
+  car.add(wheel);
+ }
+}
+const lights=new THREE.Mesh(new THREE.BoxGeometry(1.5,.15,.08),
+new THREE.MeshBasicMaterial({color:0xffe6b5}));
+lights.position.set(0,1,2.22);
+car.add(lights);
+car.position.set(0,0,3);
+scene.add(car);
+
+const flakes=[];
+const flakeGeo=new THREE.SphereGeometry(.035,5,5);
+const flakeMat=new THREE.MeshBasicMaterial({color:0xffffff});
+for(let i=0;i<450;i++){
+ const f=new THREE.Mesh(flakeGeo,flakeMat);
+ f.position.set((Math.random()-.5)*45,Math.random()*18-2,-Math.random()*100);
+ scene.add(f);flakes.push(f);
+}
+
+let speed=0,steer=0,distance=0,started=false;
+let gas=false,brake=false,left=false,right=false;
+const speedText=document.getElementById('speed');
+const distanceText=document.getElementById('distance');
+
+function bind(id,down,up){
+ const el=document.getElementById(id);
+ el.addEventListener('pointerdown',e=>{e.preventDefault();down();});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,e=>{up();}));
+}
+bind('gas',()=>gas=true,()=>gas=false);
+bind('brake',()=>brake=true,()=>brake=false);
+bind('left',()=>left=true,()=>left=false);
+bind('right',()=>right=true,()=>right=false);
+
+document.getElementById('begin').addEventListener('click',()=>{
+ started=true;
+ document.getElementById('start').style.display='none';
+});
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(started){
+  if(gas)speed+=15*dt;
+  else speed-=3*dt;
+  if(brake)speed-=25*dt;
+  speed=THREE.MathUtils.clamp(speed,0,150);
+  const turn=(right?1:0)-(left?1:0);
+  car.position.x+=turn*dt*(1.2+speed*.035);
+  car.position.x=THREE.MathUtils.clamp(car.position.x,-3.3,3.3);
+  car.rotation.z=-turn*.09;
+  distance+=speed*dt/3600;
+  speedText.textContent=Math.round(speed)+' км/ч';
+  distanceText.textContent=distance.toFixed(2)+' км';
+  const move=speed*dt*.22;
+  for(const t of trees){
+   t.position.z+=move;
+   if(t.position.z>12)t.position.z-=440;
+  }
+  for(const f of flakes){
+   f.position.z+=move+dt*(speed*.12+2);
+   f.position.y-=dt*1.8;
+   if(f.position.z>8){f.position.z=-100-Math.random()*30;f.position.y=Math.random()*16+2;}
+   if(f.position.y<0)f.position.y=15;
+  }
+  camera.position.x+=(car.position.x*.45-camera.position.x)*dt*2;
+  camera.position.y=4.4;
+  camera.position.z=9;
+  camera.lookAt(car.position.x*.5,1,-7);
+ }
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
